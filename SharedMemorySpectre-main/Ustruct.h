@@ -55,6 +55,7 @@ typedef struct _req_Obj {
     volatile LONG Ready;       // 1 = request pending, 0 = request done
     volatile LONG uready;       // 1 = request pending, 0 = request done
     volatile LONG InUse;   // 0=free, 1=processing, 2=done
+    volatile LONG InitDone;    // kernel = 1 when driver init complete (registry read, CR3 ready) - ADDED FOR SYNC
     int g_pid;
     req_op Op;
 	uint64_t baseaddress;

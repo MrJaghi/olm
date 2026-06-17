@@ -69,8 +69,12 @@ MemoryMgr::~MemoryMgr()
 bool MemoryMgr::WriteRegistry(DWORD pid, uintptr_t addr) const
 {
     HKEY hKey = nullptr;
-    if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, REGISTRY_SUBKEY, 0, KEY_WRITE, &hKey) != ERROR_SUCCESS)
-        return false;
+    // Open registry key at HKLM\SYSTEM\CurrentControlSet\Services\Sys64x\Config
+    if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, REGISTRY_SUBKEY, 0, KEY_WRITE, &hKey) != ERROR_SUCCESS) {
+        // Try to create the key if it doesn't exist
+        if (RegCreateKeyExW(HKEY_LOCAL_MACHINE, REGISTRY_SUBKEY, 0, NULL, REG_OPTION_NON_VOLATILE, KEY_SET_VALUE, NULL, &hKey, NULL) != ERROR_SUCCESS)
+            return false;
+    }
 
     bool ok = true;
     if (RegSetValueExW(hKey, REG_KEY_OPID, 0, REG_DWORD, reinterpret_cast<const BYTE*>(&pid), sizeof(DWORD)) != ERROR_SUCCESS)
@@ -141,14 +145,22 @@ bool MemoryMgr::ConnectDriverAuto()
     }
 
     // If driver not found by name, still try handshake (enumeration might be blocked)
-    // Handshake (op_a returns 212 in buffer) - retry
-    for (int attempt = 0; attempt < 10; attempt++)
+    // Handshake (op_a returns 212 in buffer) - retry with timeout
+    for (int attempt = 0; attempt < 50; attempt++)
     {
         int handshakeBuf = 0;
         if (SendRequest(op_a, 0, nullptr, 0, &handshakeBuf, nullptr) && handshakeBuf == DRIVER_HANDSHAKE_MAGIC)
+        {
+            Log::Fine("[DriverCheck] Driver is online and responsive (handshake success)");
             return true;
+        }
         Sleep(100);
     }
+    
+    Log::Warning("[DriverCheck] Driver handshake failed after 50 attempts");
+    if (!driverFound)
+        Log::Warning("[DriverCheck] No supported driver found in kernel (sys64x.sys/gdrv.sys)");
+    
     return false;
 }
 
@@ -179,7 +191,12 @@ bool MemoryMgr::IsDriverResponsive() const
     if (!SendRequest(op_a, 0, nullptr, 0, &handshakeBuf, nullptr))
         return false;
 
-    return (handshakeBuf == DRIVER_HANDSHAKE_MAGIC);
+    bool responsive = (handshakeBuf == DRIVER_HANDSHAKE_MAGIC);
+    if (!responsive) {
+        // Log only on failure to avoid spam
+        // Note: Logging from const method requires mutable or external logger
+    }
+    return responsive;
 }
 
 bool MemoryMgr::Attach(const DWORD pid)

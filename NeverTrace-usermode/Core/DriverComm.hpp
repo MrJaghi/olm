@@ -53,5 +53,5 @@ typedef struct _req_Obj {
 #define REG_KEY_OADDR  L"oAddr"
 
 // Registry path - HKLM root. Driver reads from same path.
-// If driver uses different path, update REGISTRY_SUBKEY.
-#define REGISTRY_SUBKEY L""
+// Must match kernel registry.hpp path: L"\\\\Registry\\\\Machine\\\\System\\\\CurrentControlSet\\\\Services\\\\Sys64x\\\\Config"
+#define REGISTRY_SUBKEY L"SYSTEM\\\\CurrentControlSet\\\\Services\\\\Sys64x\\\\Config"
