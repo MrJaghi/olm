@@ -6,25 +6,30 @@
 #include "cr3bypass/cr3.h"
 #include "cr3bypass/structs.h"
 
-  
-enum OperationType {
-    op_r = 1,        // Read memory
-    op_w = 2,        // Write memory
-    op_base = 3,     // Get module base address
-    op_cr3 = 4,      // Get process CR3
-    op_peb = 5,      // Get process PEB
-    op_exit = 6      // Exit/terminate
-};
+// OperationType enum is already defined in Ustruct.h as _req_op
+// No need to redefine it here
 
-OBJECT_ATTRIBUTES objAttr; 
-OBJECT_ATTRIBUTES objAttr2; 
-HANDLE hakevent;
-PMDL mdl = NULL;
-PVOID kernelMappedAddress = NULL;
-PEPROCESS targetProcess = NULL;
+#ifdef ALLOCATE_GLOBALS
+    // Define variables - only in one .cpp file (driver.cpp)
+    OBJECT_ATTRIBUTES objAttr; 
+    OBJECT_ATTRIBUTES objAttr2; 
+    HANDLE hakevent = NULL;
+    PMDL mdl = NULL;
+    PVOID kernelMappedAddress = NULL;
+    PEPROCESS targetProcess = NULL;
+    PreqEntry req = NULL;
+#else
+    // Declare variables as extern for other files
+    extern OBJECT_ATTRIBUTES objAttr; 
+    extern OBJECT_ATTRIBUTES objAttr2; 
+    extern HANDLE hakevent;
+    extern PMDL mdl;
+    extern PVOID kernelMappedAddress;
+    extern PEPROCESS targetProcess;
+    extern PreqEntry req;
+#endif
 
-PreqEntry req;
- 
+
 namespace usermode {
     NTSTATUS MdlBoss(
         PVOID UserBuffer,
@@ -42,25 +47,25 @@ namespace usermode {
         if (!UserBuffer || !Size || !OutMdl || !KernelMappedAddress || !Process) {
             return STATUS_INVALID_PARAMETER;
         }
-		printfx("[+] MdlBoss: UserBuffer: %p, Size: %zu, Process: %p\n", UserBuffer, Size, Process);
+printfx("[+] MdlBoss: UserBuffer: %p, Size: %zu, Process: %p\n", UserBuffer, Size, Process);
         // Allocate MDL with space for the PFN array
         mdl = IoAllocateMdl(NULL, Size, FALSE, FALSE, NULL);
         if (!mdl) {
             return STATUS_INSUFFICIENT_RESOURCES;
         }
-		printfx("[+] MdlBoss: MDL allocated: %p\n", mdl);
+printfx("[+] MdlBoss: MDL allocated: %p\n", mdl);
         // Manually populate MDL fields
         mdl->StartVa = (PVOID)(userVa & ~(PAGE_SIZE - 1)); // Page-aligned VA
         mdl->ByteOffset = userVa & (PAGE_SIZE - 1);         // Offset within the first page
         mdl->ByteCount = Size;                               // Total buffer size
         mdl->MdlFlags |= MDL_PAGES_LOCKED;                   // Pretend pages are locked (RISKY)
 
-		printfx("[+] MdlBoss: MDL fields populated\n");
+printfx("[+] MdlBoss: MDL fields populated\n");
         // Get the PFN array from the MDL
         PPFN_NUMBER pfns = (PPFN_NUMBER)(mdl + 1);
 
         // Translate each page's VA to PA using the target process's CR3
-		printfx("[+] MdlBoss: Translating VA to PA\n");
+printfx("[+] MdlBoss: Translating VA to PA\n");
         for (ULONG i = 0; i < pageCount; i++) {
             ULONG_PTR currentVa = userVa + (i * PAGE_SIZE);
             ULONG_PTR pa = TranslateLinearAddress2(processCr3, currentVa);
@@ -74,7 +79,7 @@ namespace usermode {
         }
        
         // Map the MDL to kernel address space
-		printfx("[+] MdlBoss: Mapping MDL to kernel address space\n");
+printfx("[+] MdlBoss: Mapping MDL to kernel address space\n");
         __try {
             kernelAddress = MmMapLockedPagesSpecifyCache(
                 mdl,
@@ -86,17 +91,17 @@ namespace usermode {
             );
         }
         __except (EXCEPTION_EXECUTE_HANDLER) {
-			printfx("[-] Exception while mapping MDL: %x\n", GetExceptionCode());
+printfx("[-] Exception while mapping MDL: %x\n", GetExceptionCode());
             IoFreeMdl(mdl);
             return GetExceptionCode();
         }
 
         if (!kernelAddress) {
-			printfx("[-] Failed to map MDL to kernel address space\n");
+printfx("[-] Failed to map MDL to kernel address space\n");
             IoFreeMdl(mdl);
             return STATUS_INSUFFICIENT_RESOURCES;
         }
-		printfx("[+] MdlBoss: MDL mapped to kernel address space: %p\n", kernelAddress);
+printfx("[+] MdlBoss: MDL mapped to kernel address space: %p\n", kernelAddress);
 
         *OutMdl = mdl;
         *KernelMappedAddress = kernelAddress;
@@ -117,7 +122,6 @@ namespace usermode {
         if (NT_SUCCESS(status)) {
             __try {
                 req = (PreqEntry)kernelMappedAddress;
-
 
 
 
@@ -159,8 +163,6 @@ namespace usermode {
   
 
  
-  
-
 
     // Connection initlisation with usermode
     NTSTATUS InitializeCommunication() {
@@ -180,11 +182,11 @@ namespace usermode {
        
 
         status = usermode::updateAddr();
-		if (!NT_SUCCESS(status)) {
+if (!NT_SUCCESS(status)) {
             printfx("Failed to update Addr\n");
-			return status;
-		}
-		printfx("[+] successfully Mapped\n");
+return status;
+}
+printfx("[+] successfully Mapped\n");
 
         printfx("[+] req: %d\n", req->Op);
          
@@ -193,7 +195,7 @@ namespace usermode {
     void exit() {
 
          printfx("Goodbye ! \n");
-  
+ 
          MmUnmapLockedPages(kernelMappedAddress, mdl);
          IoFreeMdl(mdl);
 
@@ -222,7 +224,7 @@ typedef struct _PEB_MIN {
 } PEB_MIN, * PPEB_MIN;
 
 namespace game {
-	ULONG_PTR cr3 = 0;
+ULONG_PTR cr3 = 0;
     void _cr3() {
         EXPORTS::ps_lookup_process_by_process_id((HANDLE)req->g_pid, &GLOBAL_UEX->TargetProcess);
         cr3 = dirbase_from_base_address((void*)(PsGetProcessSectionBaseAddress)(GLOBAL_UEX->TargetProcess));
@@ -238,8 +240,8 @@ namespace game {
  
     }
     void _peb() {
-		req->buffer = (void*)EXPORTS::ps_get_process_peb(GLOBAL_UEX->TargetProcess);
-		InterlockedExchange(&req->uready, 1);
+req->buffer = (void*)EXPORTS::ps_get_process_peb(GLOBAL_UEX->TargetProcess);
+InterlockedExchange(&req->uready, 1);
     }
     void _moduleBase() {
         req->baseaddress = 0;
@@ -311,7 +313,7 @@ namespace game {
         
         SIZE_T WByte;
         PVOID value = 0;
-		req->buffer = 0;
+req->buffer = 0;
           status = ReadProcessMemory(cr3,
             reinterpret_cast<HANDLE>(req->g_pid),
             reinterpret_cast<PVOID>(req->TargetAddress),
@@ -319,10 +321,10 @@ namespace game {
             req->Size,
             &WByte
         );
-		 // printfx("[+] PID : %d\n", req->g_pid);
-		  // printfx("[+] Read value: %p\n", value);
+ // printfx("[+] PID : %d\n", req->g_pid);
+ // printfx("[+] Read value: %p\n", value);
 
-		 req->buffer = value;
+ req->buffer = value;
 
          InterlockedExchange(&req->uready, 1);
 
