@@ -1,0 +1,57 @@
+#pragma once
+/**
+ * Driver Communication - Registry + Shared Memory (MDL) Protocol
+ * Compatible with driver: SharedMemorySpectre (sys64x.sys / gdrv.sys)
+ * Based on Ustruct.h and registry.hpp from kernel
+ */
+
+#include <Windows.h>
+#include <cstdint>
+
+// ============================================================================
+// Operation Codes (from Ustruct.h)
+// ============================================================================
+typedef enum _req_op {
+    op_idle   = 0,
+    op_r      = 1,   // Read memory
+    op_w      = 2,   // Write memory
+    op_a      = 3,   // Handshake (returns 212)
+    op_cr3    = 4,   // Get CR3
+    op_peb    = 31,  // Get PEB
+    op_base   = 51,  // Get main process base address
+    op_module = 52,  // Get module base by name (req->buffer = module name ASCII)
+    op_exit   = 420  // Exit / unload
+} req_op;
+
+// ============================================================================
+// Shared Request Structure (must match kernel communication.hpp)
+// ============================================================================
+#pragma pack(push, 8)
+typedef struct _req_Obj {
+    volatile LONG Ready;       // usermode = 1 to send command
+    volatile LONG uready;      // kernel = 1 when response ready
+    volatile LONG InUse;
+    int          g_pid;        // target process PID
+    req_op       Op;           // operation
+    uint64_t     baseaddress;  // result for op_base
+    PVOID        TargetAddress;
+    ULONG        Size;
+    PVOID        buffer;       // read result / write input
+    LONG         Status;       // NTSTATUS
+} Requests;
+#pragma pack(pop)
+
+// Handshake magic value returned by driver for op_a
+#define DRIVER_HANDSHAKE_MAGIC 212
+
+// ============================================================================
+// Registry Keys (from registry.hpp)
+// oPid  = our process PID (for driver to map our buffer)
+// oAddr = address of Requests buffer
+// ============================================================================
+#define REG_KEY_OPID   L"oPid"
+#define REG_KEY_OADDR  L"oAddr"
+
+// Registry path - HKLM root. Driver reads from same path.
+// If driver uses different path, update REGISTRY_SUBKEY.
+#define REGISTRY_SUBKEY L""
