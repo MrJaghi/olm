@@ -1,101 +1,130 @@
 @echo off
-REM ============================================================================
-REM NeverTrace - Free Version Launcher (No Server/Heartbeat)
-REM ============================================================================
-REM This script:
-REM 1. Runs the Spectre driver embedding Python script
-REM 2. Builds the kernel mapper (NeverTrace-kernel)
-REM 3. Builds the usermode cheat (NeverTrace-usermode)  
-REM 4. Launches the usermode with proper arguments
-REM ============================================================================
+setlocal EnableDelayedExpansion
 
-setlocal enabledelayedexpansion
+:: تنظیمات اولیه
+set "APP_NAME=NeverTrace"
+set "VERSION=1.0.0.0"
+set "DRIVER_NAME=NeverTrace.sys"
+set "MAPPER_NAME=mapper.exe"
+set "CONFIG_DIR=%USERPROFILE%\Documents\NeverTrace"
 
-echo ============================================================
-echo NeverTrace - Free Version Build & Run Script
-echo ============================================================
+:: رنگ‌ها برای خروجی زیباتر
+set "GREEN=[+]"
+set "RED=[X]"
+set "YELLOW=[!]"
+set "BLUE=[i]"
+
+title %APP_NAME% Loader v%VERSION%
+
+echo.
+echo ==========================================
+echo   %APP_NAME% v%VERSION% by MrLoser(Ali)
+echo ==========================================
 echo.
 
-REM Check if running as Administrator
-net session >nul 2>&1
-if %errorLevel% neq 0 (
-    echo [ERROR] This script must be run as Administrator!
-    echo Please right-click and select "Run as Administrator"
-    pause
-    exit /b 1
+:: 1. بررسی وجود فایل‌های حیاتی
+if not exist "%APP_NAME%.exe" (
+    echo %RED% Critical Error: %APP_NAME%.exe not found in current directory!
+    goto END
 )
 
-echo [+] Running as Administrator...
-echo.
-
-REM Step 1: Embed Spectre Driver Binary
-echo [*] Step 1: Embedding Spectre driver into cfg.h...
-python embed_spectre_driver.py
-if errorlevel 1 (
-    echo [ERROR] Failed to embed Spectre driver
-    echo Make sure you have compiled the SharedMemorySpectre driver first
-    pause
-    exit /b 1
+if not exist "%MAPPER_NAME%" (
+    echo %RED% Critical Error: %MAPPER_NAME% not found! Please ensure the mapper is in the same folder.
+    goto END
 )
-echo.
 
-REM Step 2: Build NeverTrace-kernel (Mapper)
-echo [*] Step 2: Building NeverTrace-kernel...
-if exist "NeverTrace.sln" (
-    msbuild NeverTrace.sln /p:Configuration=Release /p:Platform=x64 /verbosity:minimal
-    if errorlevel 1 (
-        echo [ERROR] Failed to build NeverTrace-kernel
-        pause
-        exit /b 1
-    )
-) else if exist "NeverTrace-kernel\NeverTrace-kernel.vcxproj" (
-    msbuild NeverTrace-kernel\NeverTrace-kernel.vcxproj /p:Configuration=Release /p:Platform=x64 /verbosity:minimal
-    if errorlevel 1 (
-        echo [ERROR] Failed to build NeverTrace-kernel
-        pause
-        exit /b 1
+:: 2. ایجاد پوشه کانفیگ اگر وجود ندارد
+if not exist "%CONFIG_DIR%" (
+    echo %BLUE% Creating config folder: %CONFIG_DIR%
+    mkdir "%CONFIG_DIR%"
+)
+
+:: 3. جستجو و آماده‌سازی درایور
+echo %BLUE% Searching for driver (%DRIVER_NAME%)...
+
+set "DRIVER_PATH="
+
+:: اولویت 1: جستجو در پوشه جاری
+if exist "%DRIVER_NAME%" (
+    set "DRIVER_PATH=%CD%\%DRIVER_NAME%"
+    echo %GREEN% Found driver in current directory.
+    goto DRIVER_FOUND
+)
+
+:: اولویت 2: جستجو در پوشه 'driver' یا 'drivers'
+if exist "driver\%DRIVER_NAME%" (
+    set "DRIVER_PATH=%CD%\driver\%DRIVER_NAME%"
+    echo %GREEN% Found driver in 'driver' subfolder.
+    goto DRIVER_FOUND
+)
+
+if exist "drivers\%DRIVER_NAME%" (
+    set "DRIVER_PATH=%CD%\drivers\%DRIVER_NAME%"
+    echo %GREEN% Found driver in 'drivers' subfolder.
+    goto DRIVER_FOUND
+)
+
+:: اگر درایور پیدا نشد
+echo %RED% Error: Driver file (%DRIVER_NAME%) not found!
+echo %YELLOW% Please place the compiled .sys file in the same folder as this script or in a 'driver' folder.
+goto END
+
+:DRIVER_FOUND
+echo %GREEN% Driver path resolved: %DRIVER_PATH%
+
+:: 4. بررسی وضعیت درایور (آیا قبلاً لود شده است؟)
+echo %BLUE% Checking Driver Status...
+sc query NeverTrace > nul 2>&1
+if %ERRORLEVEL% EQU 0 (
+    echo %YELLOW% Driver service 'NeverTrace' exists. Checking state...
+    sc query NeverTrace | find "RUNNING" > nul
+    if %ERRORLEVEL% EQU 0 (
+        echo %GREEN% Driver is already RUNNING. Skipping mapper launch.
+        echo %BLUE% Launching %APP_NAME% directly...
+        goto LAUNCH_APP
+    ) else (
+        echo %YELLOW% Driver service exists but is stopped. Attempting to start via Mapper...
     )
 ) else (
-    echo [WARNING] No solution or kernel project found, skipping kernel build
-)
-echo.
-
-REM Step 3: Build NeverTrace-usermode
-echo [*] Step 3: Building NeverTrace-usermode...
-if exist "NeverTrace-usermode\NeverTrace-usermode.vcxproj" (
-    msbuild NeverTrace-usermode\NeverTrace-usermode.vcxproj /p:Configuration=Release /p:Platform=x64 /verbosity:minimal
-    if errorlevel 1 (
-        echo [ERROR] Failed to build NeverTrace-usermode
-        pause
-        exit /b 1
-    )
-) else (
-    echo [WARNING] No usermode project found, skipping usermode build
-)
-echo.
-
-REM Step 4: Launch Usermode
-echo [*] Step 4: Launching NeverTrace usermode...
-echo.
-
-if exist "NeverTrace-usermode\x64\Release\NeverTrace-usermode.exe" (
-    echo [+] Starting NeverTrace...
-    cd NeverTrace-usermode\x64\Release
-    start NeverTrace-usermode.exe --securemode --legacyimg
-    echo [+] NeverTrace launched successfully!
-) else if exist "x64\Release\NeverTrace-usermode.exe" (
-    echo [+] Starting NeverTrace...
-    cd x64\Release
-    start NeverTrace-usermode.exe --securemode --legacyimg
-    echo [+] NeverTrace launched successfully!
-) else (
-    echo [WARNING] Could not find NeverTrace-usermode.exe
-    echo Searching for executable...
-    dir /s /b NeverTrace-usermode.exe 2>nul
+    echo %BLUE% Driver service not found. Mapper will install and load it.
 )
 
+:: 5. اجرای مپر
+echo %BLUE% Launching Mapper to load driver...
+echo %YELLOW% Ensure you are running this script as Administrator!
+
+:: اجرای مپر با مسیر کامل درایور
+:: نکته: مپر شما باید بتواند آرگومان مسیر فایل را دریافت کند.
+:: اگر مپر شما فقط نام فایل را می‌گیرد، خط زیر را به '%MAPPER_NAME% %DRIVER_NAME%' تغییر دهید.
+start /wait "%MAPPER_NAME%" "%DRIVER_PATH%"
+
+if %ERRORLEVEL% NEQ 0 (
+    echo %RED% Mapper failed with exit code %ERRORLEVEL%.
+    echo %YELLOW% Possible reasons:
+    echo   - Running without Administrator privileges.
+    echo   - Antivirus blocked the mapper/driver.
+    echo   - Invalid driver signature or incompatible Windows version.
+    echo   - Hypervisor interference (Check logs for 'Hypervisor: Present').
+    goto END
+)
+
+echo %GREEN% Mapper executed successfully.
+
+:: تأخیر کوتاه برای اطمینان از لود شدن کامل درایور قبل از اجرای کلاینت
+timeout /t 2 /nobreak > nul
+
+:LAUNCH_APP
+echo %BLUE% Launching %APP_NAME%...
 echo.
-echo ============================================================
-echo Done! Check the game window for the cheat overlay.
-echo ============================================================
-pause
+
+:: اجرای برنامه اصلی
+start "" "%APP_NAME%.exe"
+
+echo %GREEN% %APP_NAME% launched. Check the application window for status.
+echo.
+
+:END
+echo ==========================================
+echo Press any key to exit loader...
+pause > nul
+exit

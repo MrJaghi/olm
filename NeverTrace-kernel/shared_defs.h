@@ -2,7 +2,9 @@
 #include <windows.h>
 #include <cstdint>
 
-// Operation codes (must match usermode DriverComm.hpp and SharedMemorySpectre Ustruct.h)
+// ============================================================================
+// Operation Codes (must match usermode DriverComm.hpp and driver Ustruct.h)
+// ============================================================================
 typedef enum _req_op {
     op_idle   = 0,
     op_r      = 1,   // Read memory
@@ -12,7 +14,8 @@ typedef enum _req_op {
     op_peb    = 31,  // Get PEB
     op_base   = 51,  // Get main process base address
     op_module = 52,  // Get module base by name (req->buffer = module name ASCII)
-    op_exit   = 420  // Exit / unload
+    op_exit   = 420, // Exit / unload
+    op_test   = 999  // Test connection (new - returns 1 if driver is online)
 } req_op;
 
 #pragma pack(push, 8)
@@ -24,6 +27,7 @@ typedef struct _req_Obj {
     int          g_pid;        // target process PID
     req_op       Op;           // operation
     uint64_t     baseaddress;  // result for op_base
+    uint64_t     Result;       // result for op_test and other operations
     PVOID        TargetAddress;
     ULONG        Size;
     PVOID        buffer;       // read result / write input

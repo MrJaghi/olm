@@ -39,36 +39,41 @@ struct communication
 
 communication comm;
 
+// ============================================================================
+// Operation Codes (must match usermode DriverComm.hpp and kernel shared_defs.h)
+// ============================================================================
 typedef enum _req_op {
-    op_r = 1,
-    op_w = 2,
-    op_a = 3,
-    op_idle = 0,
-    op_base = 51,
-    op_cr3 = 4,
-    op_peb = 31,
-    op_module = 52,  // Get module base by name (req->buffer = module name ASCII, result in req->baseaddress)
-	op_exit = 420
+    op_idle   = 0,
+    op_r      = 1,   // Read memory
+    op_w      = 2,   // Write memory
+    op_a      = 3,   // Handshake (returns 212)
+    op_cr3    = 4,   // Get CR3
+    op_peb    = 31,  // Get PEB
+    op_base   = 51,  // Get main process base address
+    op_module = 52,  // Get module base by name (req->buffer = module name ASCII)
+    op_exit   = 420, // Exit / unload
+    op_test   = 999  // Test connection (new - returns 1 if driver is online)
 } req_op;
+
 //  req instance that will be use in the que 
 typedef struct _req_Obj {
     volatile LONG Ready;       // 1 = request pending, 0 = request done
-    volatile LONG uready;       // 1 = request pending, 0 = request done
-    volatile LONG InUse;   // 0=free, 1=processing, 2=done
-    volatile LONG InitDone;    // kernel = 1 when driver init complete (registry read, CR3 ready) - ADDED FOR SYNC
+    volatile LONG uready;      // 1 = request pending, 0 = request done
+    volatile LONG InUse;       // 0=free, 1=processing, 2=done
+    volatile LONG InitDone;    // kernel = 1 when driver init complete (registry read, CR3 ready)
     int g_pid;
     req_op Op;
-	uint64_t baseaddress;
+    uint64_t baseaddress;
+    uint64_t Result;           // Result field for test and other operations
     PVOID TargetAddress;
     ULONG Size;
     PVOID buffer;
     NTSTATUS Status;
 } Requests, * PreqEntry;
-typedef struct _HolyQue {
 
-    volatile LONG producer; // basicly the usermode
+typedef struct _HolyQue {
+    volatile LONG producer; // basically the usermode
     volatile LONG consumer; //kernel 
 } holyque, * Pholyque;
-typedef struct _HolyQue holyque;
 
-typedef struct _req_Obj Requests;
+typedef struct _HolyQue holyque;
