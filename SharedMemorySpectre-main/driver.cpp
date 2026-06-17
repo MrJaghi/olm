@@ -1,4 +1,5 @@
 #include "driver.h"
+#define ALLOCATE_GLOBALS
 #include "communication.hpp"
 uintptr_t ntos_image_base;
 uintptr_t kernel_base;

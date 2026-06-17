@@ -1,4 +1,4 @@
-```gitignore
+```
 # Compiled and build artifacts
 *.o
 *.obj
@@ -9,19 +9,18 @@
 *.out
 
 # Dependencies
-node_modules/
 venv/
 .venv/
 __pycache__/
-.mypy_cache/
-.pytest_cache/
-target/
-.gradle/
+*.pyc
+*.pyo
+*.pyd
 
 # Logs and temp files
 *.log
 *.tmp
 *.swp
+*.swo
 
 # Environment
 .env
@@ -35,9 +34,5 @@ target/
 # Build directories
 build/
 dist/
-out/
-
-# OS specific
-.DS_Store
-Thumbs.db
+target/
 ```
