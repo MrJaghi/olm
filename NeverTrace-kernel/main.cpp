@@ -404,6 +404,8 @@ int wmain(const int argc, wchar_t** argv) {
                                         reinterpret_cast<const char*>(cfg::image.data()), 
                                         cfg::image.size())) {
         Log::Error("Failed to write Spectre driver to temp");
+        Log::Info("Hint: Make sure cfg::image contains valid driver bytes (use embed_spectre_driver.py)");
+        Log::Info("Hint: Check if SharedMemorySpectre-main/KernelMode.sys was compiled successfully");
         VirtualFree(pReq, 0, MEM_RELEASE);
         return -1;
     }
@@ -418,6 +420,17 @@ int wmain(const int argc, wchar_t** argv) {
     Log::Fine("Spectre driver service started");
     
     // Wait for driver to initialize and map shared memory
+    Log::Info("Waiting for driver initialization...");
+    for (int i = 0; i < 50; i++) {
+        int testBuf = 0;
+        HANDLE hTest = CreateFileW(L"\\\\.\\\\Global\\\\DrvCfg_8A7F9E2B", GENERIC_READ, 0, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+        if (hTest != INVALID_HANDLE_VALUE) {
+            CloseHandle(hTest);
+            Log::Fine("Driver initialization complete");
+            break;
+        }
+        Sleep(100);
+    }
     int timeout = 5000; // ms
     while (InterlockedCompareExchange(&pReq->InitDone, 0, 0) == 0 && timeout > 0) {
         Sleep(10);
