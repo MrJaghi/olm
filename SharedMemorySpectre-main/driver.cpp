@@ -54,6 +54,11 @@ NTSTATUS main() {
 			//usermode::end();
               
              break;
+        case op_test:
+            // Test operation - driver is online if we reach here
+            req->Result = 1;
+            InterlockedExchange(&req->uready, 1);
+            break;
         }
          if (!UMalive) {
              break;
