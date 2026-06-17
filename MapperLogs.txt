@@ -1,0 +1,18 @@
+
+[i]NeverTrace v1.0.0.0 & v1.0.0.0 by MrLoser(Ali)
+[!]Hypervisor: Present (Microsoft Hv)
+[i]Hypervisor present; consider: bcdedit /set hypervisorlaunchtype off (requires reboot).
+[+]Shared memory allocated
+[+]Registry keys written
+[i]Using SharedMemorySpectre driver mode (free version)
+[+]Registry keys written for Spectre driver
+[X]Failed to write Spectre driver to temp
+
+[i]NeverTrace v1.0.0.0 & v1.0.0.0 by MrLoser(Ali)
+[!]Hypervisor: Present (Microsoft Hv)
+[i]Hypervisor present; consider: bcdedit /set hypervisorlaunchtype off (requires reboot).
+[+]Shared memory allocated
+[+]Registry keys written
+[i]Using SharedMemorySpectre driver mode (free version)
+[+]Registry keys written for Spectre driver
+[X]Failed to write Spectre driver to temp
